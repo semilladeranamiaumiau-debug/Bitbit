@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bitbit, tu mascota de código</title>
+<meta name="claude:search" content="Juego de mascota virtual donde cuidas a Bitbit, una criatura verde de código: le das de comer, lo bañas, lo acuestas a dormir y juegas a aplastar bugs para ganar monedas. Además gana experiencia y evoluciona con tus hábitos de programación, y en la tienda compras colores y accesorios. Estilo lúdico con habitaciones, barras de necesidades y monedas.">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1FB;--card:#fff;--ink:#1E2347;--soft:#5D6390;--petd:#3F8A6B;--amb:#FFB547;--bad:#E25C6B;--line:#D6DBF2;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171A33;--card:#22264A;--ink:#E8EAFF;--soft:#A3A8D6;--line:#353A6A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171A33;--card:#22264A;--ink:#E8EAFF;--soft:#A3A8D6;--line:#353A6A;color-scheme:dark}
+*{box-sizing:inherit}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:12px 14px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:1.05rem;font-weight:500}
+.needs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.need{text-align:center;font-size:1.3rem}.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;transition:width .4s}
+.room{position:relative;border-radius:24px;height:min(330px,62vw);min-height:250px;display:grid;place-items:center;overflow:hidden;border:2px solid var(--line);transition:background .4s,filter .4s}
+.room.dark{filter:brightness(.45)}
+#pet{width:62%;max-width:240px;cursor:pointer}
+.bounce{animation:b .45s}@keyframes b{40%{transform:translateY(-14px) scale(1.06)}}
+.say{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--card);padding:6px 12px;border-radius:14px;font-size:.95rem;border:2px solid var(--line);white-space:nowrap;opacity:0;transition:opacity .3s}
+.say.on{opacity:1}
+.bug{position:absolute;font-size:2rem;cursor:pointer;user-select:none;background:none;border:0;padding:0}
+.lvl{text-align:center;color:var(--soft);margin:8px 0 4px;font-size:.95rem}
+nav{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:10px 0}
+nav button{font-size:1.4rem;text-align:center;padding:8px 0}
+nav button[aria-pressed=true]{border-color:var(--petd);background:color-mix(in srgb,var(--petd) 15%,var(--card))}
+.panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+button{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:9px 10px}
+button small{display:block;color:var(--soft);font-size:.78rem}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible{outline:3px solid var(--amb);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.bounce{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><button id="petname" aria-label="Cambiar nombre" style="padding:4px 12px">Bitbit ✏️</button><span>🪙 <b id="coins"></b></span></div>
+<div class="needs" id="needs"></div>
+<div class="room" id="room"><div class="say" id="say"></div><svg id="pet" viewBox="0 0 200 200" role="button" aria-label="Acariciar a Bitbit"></svg></div>
+<p class="lvl" id="lvl"></p>
+<nav id="nav"></nav>
+<div class="panel" id="panel"></div>
+<input type="file" id="upload" accept="image/*" hidden>
+</main>
+<script>
+const N=[["food","🍔","#FF9F5A"],["clean","🛁","#5AB4F0"],["en","⚡","#FFD24A"],["fun","🎮","#B48BF2"]];
+const ROOMS={cocina:["🍽️","#FFD9A8"],bano:["🛁","#A8DDF5"],cuarto:["🛏️","#C9B8F5"],juegos:["🎮","#B6EBC4"],codigo:["💻","#C5CCE8"],tienda:["🛍️","#F7C4D4"]};
+const FOOD=[["🍎 Manzana",4,{food:15}],["🍕 Pizza",10,{food:35,fun:5}],["☕ Café",6,{food:5,en:15}],["🍪 Galleta",3,{food:8,fun:6}]];
+const HAB=[["Commit pequeño",{xp:10,c:4,en:-4}],["Escribí tests",{xp:15,c:6}],["Refactoricé",{xp:12,c:5}],["Revisé un PR",{xp:8,c:4}],["Documenté",{xp:6,c:3}],["Push sin tests",{xp:3,c:1,fun:-10}]];
+const SHOP=[["c","#7FC8A9","Menta",0],["c","#B9A6F2","Lavanda",20],["c","#FFB38A","Durazno",20],["c","#8CC8F2","Cielo",25],["h","🎓","Birrete",30],["h","🎧","Audífonos",35],["h","👑","Corona",60]];
+const ST=[[0,"cría"],[60,"aprendiz"],[180,"adulto"],[450,"leyenda"]];
+const PH=["¡Compila!","¿Y si escribimos tests?","git commit -m \"yay\"","Tengo un bug en la panza","¡Hola, humano!","Cero warnings hoy ✨"];
+let s={name:"Bitbit",xp:0,coins:30,food:80,clean:80,en:80,fun:80,sleep:false,color:"#7FC8A9",hat:"",own:["#7FC8A9"],t:Date.now()};
+try{const r=localStorage.getItem("bitbit2");if(r)s={...s,...JSON.parse(r)}}catch(e){}
+const save=()=>{s.t=Date.now();try{localStorage.setItem("bitbit2",JSON.stringify(s))}catch(e){}};
+const cl=v=>Math.max(0,Math.min(100,v));
+const nb=document.getElementById("petname");
+let room="cocina",game=null;
+function tick(min){s.food=cl(s.food-min*.35);s.clean=cl(s.clean-min*.2);s.fun=cl(s.fun-min*.3);s.en=cl(s.en+(s.sleep?min*2:-min*.25))}
+tick(Math.min(600,(Date.now()-s.t)/6e4));
+function apply(e){for(const k in e){if(k==="xp")s.xp+=e[k];else if(k==="c")s.coins+=e[k];else s[k]=cl(s[k]+e[k])}}
+function stage(){let i=0;ST.forEach((t,k)=>{if(s.xp>=t[0])i=k});return i}
+function talk(t){say.textContent=t;say.classList.add("on");clearTimeout(talk.k);talk.k=setTimeout(()=>say.classList.remove("on"),1800)}
+function hop(){pet.classList.remove("bounce");void pet.getBoundingClientRect();pet.classList.add("bounce")}
+function draw(){
+const g=stage(),sz=48+g*10,y=135-sz*.3,ey=y-sz*.15,c=s.color,sad=Math.min(s.food,s.clean,s.fun)<25;
+let h=`<ellipse cx="100" cy="186" rx="${sz*.9}" ry="7" fill="rgba(0,0,0,.12)"/>`;
+if(s.skin)h+=`<image href="${s.skin}" x="${100-sz*1.1}" y="${183-sz*2.2}" width="${sz*2.2}" height="${sz*2.2}" preserveAspectRatio="xMidYMax meet"/>`;else{if(g>=1)h+=`<line x1="100" y1="${y-sz}" x2="100" y2="${y-sz-20}" stroke="var(--petd)" stroke-width="4"/><circle cx="100" cy="${y-sz-24}" r="7" fill="var(--amb)"/>`;
+if(g>=2)h+=`<ellipse cx="${100-sz}" cy="${y+12}" rx="10" ry="18" fill="${c}" transform="rotate(30 ${100-sz} ${y+12})"/><ellipse cx="${100+sz}" cy="${y+12}" rx="10" ry="18" fill="${c}" transform="rotate(-30 ${100+sz} ${y+12})"/>`;
+h+=`<path d="M${100-sz} 183 Q${100-sz} ${y-sz} 100 ${y-sz} Q${100+sz} ${y-sz} ${100+sz} 183Z" fill="${c}" stroke="var(--petd)" stroke-width="4"/>`;
+if(s.clean<60)for(let i=0;i<(60-s.clean)/12;i++)h+=`<circle cx="${100+((i*37)%(sz*1.4))-sz*.7}" cy="${y+20+(i*23)%40}" r="5" fill="#8A6A4A" opacity=".55"/>`;
+const eye=s.sleep||s.en<20;
+h+=eye?`<path d="M${86-sz*.2} ${ey}h14M${100+sz*.2} ${ey}h14" stroke="#1E2347" stroke-width="4" stroke-linecap="round"/>`:`<circle cx="${93-sz*.2}" cy="${ey}" r="7" fill="#1E2347"/><circle cx="${107+sz*.2}" cy="${ey}" r="7" fill="#1E2347"/><circle cx="${95-sz*.2}" cy="${ey-2}" r="2" fill="#fff"/><circle cx="${109+sz*.2}" cy="${ey-2}" r="2" fill="#fff"/>`;
+h+=`<path d="M88 ${ey+(sad?28:20)}q12 ${sad?-10:12} 24 0" fill="none" stroke="#1E2347" stroke-width="4" stroke-linecap="round"/>`;
+h+=`<text x="100" y="${ey+50}" text-anchor="middle" font-size="15" fill="var(--petd)" font-family="monospace">{ }</text>`;}
+if(s.sleep)h+=`<text x="${120+sz*.4}" y="${y-sz+10}" font-size="22" fill="#fff">z z</text>`;
+if(s.hat)h+=`<text x="100" y="${y-sz+(g>=1?-14:8)}" text-anchor="middle" font-size="40">${s.hat}</text>`;
+pet.innerHTML=h;
+coins.textContent=s.coins;
+needs.innerHTML=N.map(([k,ic,col])=>`<div class="need" title="${k}">${ic}<div class="bar"><i style="width:${s[k]}%;background:${s[k]<25?"var(--bad)":col}"></i></div></div>`).join("");
+const n=ST[g+1];nb.textContent=s.name+" ✏️";document.title=s.name;lvl.textContent=`${s.name} ${ST[g][1]} · ${s.xp} XP`+(n?` (${n[0]-s.xp} para evolucionar)`:"");
+const t=ROOMS[room][1];document.getElementById("room").style.background=`color-mix(in srgb,${t} 45%,var(--card))`;
+document.getElementById("room").classList.toggle("dark",s.sleep);
+}
+function btn(html,fn,dis){const b=document.createElement("button");b.innerHTML=html;b.disabled=!!dis;b.onclick=()=>{fn();save();draw();panelDraw()};panel.append(b)}
+function panelDraw(){panel.innerHTML="";
+if(s.sleep&&room!=="cuarto"){btn("Despertar a Bitbit",()=>{s.sleep=false});return}
+if(room==="cocina")FOOD.forEach(([t,p,e])=>btn(`${t}<small>${p} 🪙</small>`,()=>{s.coins-=p;apply(e);hop();talk("¡Ñam!")},s.coins<p||s.food>=100));
+if(room==="bano"){btn("🧼 Enjabonar<small>+10 limpieza</small>",()=>{apply({clean:10});talk("¡Burbujas!")});btn("🚿 Ducha<small>+35 limpieza</small>",()=>{apply({clean:35,fun:-3});hop();talk("¡Brillante como código limpio!")})}
+if(room==="cuarto")btn(s.sleep?"💡 Encender luz":"🌙 Apagar luz",()=>{s.sleep=!s.sleep;talk(s.sleep?"Buenas noches…":"¡Buenos días!")});
+if(room==="juegos")btn(game?`Quedan ${game.left}s`:"🐛 Aplasta bugs<small>15 s, gana monedas</small>",startGame,game||s.en<10);
+if(room==="codigo")HAB.forEach(([t,e])=>btn(`${t}<small>+${e.xp} XP, +${e.c} 🪙</small>`,()=>{const b=stage();apply(e);hop();talk(stage()>b?"¡Evolucioné! 🎉":"¡Buen hábito!")}));
+if(room==="tienda"){btn("🖼️ Subir imagen<small>Bitbit se transforma</small>",()=>upload.click());if(s.skin)btn("↩️ Volver a Bitbit<small>Quitar la imagen</small>",()=>{s.skin=""})}
+if(room==="tienda")SHOP.forEach(([k,v,t,p])=>{const own=s.own.includes(v),on=k==="c"?s.color===v:s.hat===v;
+btn(`${k==="c"?`<span style="color:${v}">●</span>`:v} ${t}<small>${on?"Puesto":own?"Ponerse":p+" 🪙"}</small>`,()=>{if(!own){s.coins-=p;s.own.push(v)}if(k==="c")s.color=v;else s.hat=on?"":v;hop()},!own&&s.coins<p)});
+}
+function startGame(){let score=0;game={left:15};const R=document.getElementById("room");
+const spawn=setInterval(()=>{const b=document.createElement("button");b.className="bug";b.textContent="🐛";b.setAttribute("aria-label","Bug");
+b.style.left=Math.random()*80+5+"%";b.style.top=Math.random()*70+10+"%";b.onclick=()=>{score++;b.remove();talk(`¡${score} bugs!`)};R.append(b);setTimeout(()=>b.remove(),1100)},550);
+const cd=setInterval(()=>{game.left--;panelDraw();if(game.left<=0){clearInterval(cd);clearInterval(spawn);R.querySelectorAll(".bug").forEach(b=>b.remove());
+game=null;apply({c:score,fun:25,en:-10});talk(`+${score} 🪙 ¡Qué divertido!`);save();draw();panelDraw()}},1000)}
+Object.entries(ROOMS).forEach(([k,[ic]])=>{const b=document.createElement("button");b.textContent=ic;b.title=k;b.setAttribute("aria-label",k);
+b.onclick=()=>{room=k;[...nav.children].forEach(x=>x.setAttribute("aria-pressed",x===b));draw();panelDraw()};b.setAttribute("aria-pressed",k===room);nav.append(b)});
+pet.onclick=()=>{if(s.sleep){talk("Zzz…");return}apply({fun:2});hop();talk(PH[Math.floor(Math.random()*PH.length)]);save();draw()};
+setInterval(()=>{tick(5/60);save();draw()},5000);
+nb.onclick=()=>{const i=document.createElement("input");i.value=s.name;i.maxLength=16;i.setAttribute("aria-label","Nuevo nombre");i.style.cssText="font:inherit;padding:4px 10px;border-radius:12px;border:2px solid var(--petd);width:10rem;background:var(--card);color:var(--ink)";nb.replaceWith(i);i.focus();i.select();
+let ok=false;const done=()=>{if(ok)return;ok=true;s.name=i.value.trim()||s.name;i.replaceWith(nb);save();draw();talk(`¡Ahora me llamo ${s.name}!`)};i.onblur=done;i.onkeydown=e=>{if(e.key==="Enter")done()}};
+upload.onchange=()=>{const f=upload.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,256/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=im.width*k;cv.height=im.height*k;cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);s.skin=cv.toDataURL("image/png");save();draw();panelDraw();hop();talk("¡Me transformé! ✨")};im.src=r.result};r.readAsDataURL(f);upload.value=""};
+draw();panelDraw();
+</script>
+</body>
+</html>
